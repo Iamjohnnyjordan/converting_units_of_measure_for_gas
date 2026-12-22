@@ -96,3 +96,17 @@ class ConverterTests(unittest.TestCase):
                 with self.subTest(gas=gas, unit=unit):
                     relative_difference = abs(result["values"][unit] / nist_value - 1)
                     self.assertLess(relative_difference, 0.0028)
+
+    def test_hosted_api_requires_key_for_calculation_and_reference(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", {"VERCEL": "1", "GAS_UNIT_CONVERTER_API_KEY": ""}):
+            self.assertEqual(self.client.get("/v1/conversion-table/nitrogen").status_code, 503)
+        with patch.dict("os.environ", {"GAS_UNIT_CONVERTER_API_KEY": "test-service-key"}):
+            body = {"gas": "nitrogen", "unit": "gal", "amount": 500}
+            self.assertEqual(self.client.get("/").status_code, 404)
+            self.assertEqual(self.client.get("/health").status_code, 200)
+            self.assertEqual(self.client.post("/v1/convert", json=body).status_code, 401)
+            self.assertEqual(self.client.get("/v1/conversion-table/nitrogen").status_code, 401)
+            headers = {"X-API-Key": "test-service-key"}
+            self.assertEqual(self.client.post("/v1/convert", json=body, headers=headers).json()["values"]["scf"], 46555)
+            self.assertEqual(self.client.get("/v1/conversion-table/nitrogen", headers=headers).status_code, 200)

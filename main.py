@@ -1,8 +1,10 @@
+import os
+from secrets import compare_digest
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -54,11 +56,27 @@ class ConversionRequest(BaseModel):
     amount: Annotated[float, Field(ge=0, le=1e15, allow_inf_nan=False)]
 
 
+def hosted_mode() -> bool:
+    return os.getenv("VERCEL") == "1" or bool(os.getenv("GAS_UNIT_CONVERTER_API_KEY"))
+
+
+def require_service_key(x_api_key: Annotated[str | None, Header()] = None):
+    if not hosted_mode():
+        return
+    key = os.getenv("GAS_UNIT_CONVERTER_API_KEY")
+    if not key:
+        raise HTTPException(503, "The converter service is not configured.")
+    if not compare_digest((x_api_key or "").encode(), key.encode()):
+        raise HTTPException(401, "Invalid API key.")
+
+
 app = FastAPI(title="Converting Units of Measure for Gas", version="1.0.0")
 
 
 @app.get("/", include_in_schema=False)
 def page():
+    if hosted_mode():
+        raise HTTPException(404, "Open the converter through the beta portal.")
     return FileResponse(ROOT / "calculator.html")
 
 
@@ -82,7 +100,7 @@ def reference_details(reference: Reference) -> dict:
     }
 
 
-@app.post("/v1/convert")
+@app.post("/v1/convert", dependencies=[Depends(require_service_key)])
 def convert(request: ConversionRequest):
     reference = REFERENCES[request.gas]
     return {
@@ -91,7 +109,7 @@ def convert(request: ConversionRequest):
     }
 
 
-@app.get("/v1/conversion-table/{gas}")
+@app.get("/v1/conversion-table/{gas}", dependencies=[Depends(require_service_key)])
 def conversion_table(gas: Gas):
     reference = REFERENCES[gas]
     factors = reference.units_per_gallon()

@@ -2,6 +2,16 @@
 
 An interactive industrial gas quantity converter. Enter an amount in any field to update all seven equivalents across gas volume, liquid volume, and mass. Copy the current measurements or download them as a PDF. Changing gas preserves the last amount and unit edited. Expand **Show conversion reference tables** to see all eight units by default, or choose a group to narrow the view. Each row shows the equivalents for one of its starting unit. Select a row to use it in the editable calculator.
 
+## Use the calculator
+
+1. In the Tech Pudding Labs beta, sign in with your existing calculator access code and open **Converting Units of Measure for Gas**. For local use, start the app below.
+2. Select nitrogen, oxygen, argon, carbon dioxide, helium, or hydrogen.
+3. Type a quantity into whichever field matches your paperwork. The other seven fields update automatically. For example, enter **500** under **U.S. gallons** with nitrogen selected to see **46,555 SCF**.
+4. Choose **Copy results** or **Download PDF** to keep the measurements and reference conditions. **Clear** starts a new calculation.
+5. Expand **Show conversion reference tables** for the equivalents of one of each unit. It starts with all eight units. Change the gas or filter by Gas volume, Liquid volume, or Weight to look up another reference. Click a row to use it as the starting point above.
+
+The gallon and liter fields describe liquid gas. SCF and Nm³ describe gas volume at the temperature and pressure shown. Compare your supplier's reference conditions before relying on an equivalent value.
+
 ## Run locally
 
 ```bash
@@ -26,3 +36,18 @@ The converter uses published supplier factors for one U.S. liquid gallon of each
 python -m pip install -r requirements-dev.txt
 python -B -m unittest -v test_converter
 ```
+
+## Host for the beta
+
+Import this repository into Vercel as a separate FastAPI project. Set the Production
+secret `GAS_UNIT_CONVERTER_API_KEY` before deploying. In hosted mode, `/health`
+is public, and the two calculation routes require that value in `X-API-Key`.
+The local preview page is available when running locally without the key.
+
+Set `GAS_UNIT_CONVERTER_API_URL` and `GAS_UNIT_CONVERTER_API_KEY` in the
+Tech Pudding Labs site project. Use the public production origin and the same
+service key. The beta access code for visitors stays in the existing site configuration.
+
+## License
+
+MIT. Copyright © 2026 Tech Pudding Labs / John Jordan II. See [LICENSE](LICENSE).
