@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Converting Units of Measure for Gas</title>
+<meta name="generator-id" content="e8d3962ca733434fb9945a3afbdb0373">
 <style>
 :root{color-scheme:light;--ink:#142829;--muted:#45605f;--accent:#155b4e;--line:#c9dad6;--paper:#fbfbf7;background:#eef3ed;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0}main{width:min(1040px,calc(100% - 2rem));margin:auto;padding:2.5rem 0 3.5rem}
@@ -334,6 +335,7 @@ function measurementPdf(report) {
   content += text(48, comparisonY, 10, 'NIST-derived cross-check: one U.S. liquid gallon per gas, compared in SCF, Nm3, and lb.');
   content += text(48, comparisonY - 16, 10, 'Largest observed difference: under 0.28%. This is not an allowable tolerance.');
   content += text(48, comparisonY - 32, 10, 'NIST Chemistry WebBook: https://webbook.nist.gov/chemistry/fluid/');
+  const generatorId = document.querySelector('meta[name="generator-id"]').content;
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
@@ -341,6 +343,7 @@ function measurementPdf(report) {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
     '<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream',
+    '<< /GeneratorID (' + ascii(generatorId) + ') >>',
   ];
   let file = '%PDF-1.4\n';
   const offsets = [0];
@@ -351,7 +354,7 @@ function measurementPdf(report) {
   const xref = file.length;
   file += 'xref\n0 ' + offsets.length + '\n0000000000 65535 f \n';
   for (const offset of offsets.slice(1)) file += String(offset).padStart(10,'0') + ' 00000 n \n';
-  file += 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+  file += 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R /Info 7 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
   return new Blob([file], {type:'application/pdf'});
 }
 
