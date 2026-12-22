@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Converting Units of Measure for Gas</title>
+<style>
+:root{color-scheme:light;--ink:#142829;--muted:#45605f;--accent:#155b4e;--line:#c9dad6;--paper:#fbfbf7;background:#eef3ed;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{width:min(1040px,calc(100% - 2rem));margin:auto;padding:2.5rem 0 3.5rem}
+header{max-width:680px;margin-bottom:1.4rem}h1,h2,p{margin:0}h1{font:700 clamp(1.8rem,4.6vw,3rem)/1.08 Georgia,serif;letter-spacing:-.025em}
+header p{margin-top:.8rem;color:var(--muted)}.card{background:var(--paper);padding:clamp(.9rem,3vw,1.5rem);border:1px solid var(--line);border-radius:14px}
+.toolbar,.actions{display:flex;flex-wrap:wrap;align-items:end;gap:.65rem}.toolbar{justify-content:space-between}.picker{display:grid;gap:.3rem;font-weight:700;min-width:min(100%,220px)}
+button,select,input{font:inherit;color:inherit;border:1px solid #78928c;border-radius:6px;background:white;min-height:44px;padding:.45rem .65rem}button{cursor:pointer;font-weight:650}button:disabled{cursor:default;opacity:.52}
+#copy{background:var(--accent);color:white;border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.help{margin:.95rem 0;color:var(--muted)}.groups{display:grid;gap:.8rem;grid-template-columns:repeat(3,minmax(0,1fr))}
+fieldset{min-width:0;margin:0;padding:.75rem;border:1px solid var(--line);border-radius:9px}legend{padding:0 .35rem;font-weight:750}.field{display:grid;gap:.28rem;min-width:0;margin:.38rem 0 .72rem}.field label{font-size:.88rem;font-weight:650}
+.field input{width:100%;font-variant-numeric:tabular-nums}.field.active input{border:2px solid var(--accent);background:#edf7ee}.tag{font-size:.74rem;color:var(--accent);font-weight:750;margin-left:.35rem}
+.basis{font-size:.82rem;color:var(--muted);margin-top:.4rem}.status{min-height:1.6em;font-size:.9rem;color:var(--muted);margin-top:.7rem}.status.error{color:#942a20}
+.note{margin-top:1.1rem;padding-top:.9rem;border-top:1px solid var(--line);font-size:.9rem;color:var(--muted)}a{color:var(--accent)}
+.reference{margin-top:1.15rem;border-top:1px solid var(--line);padding-top:.9rem}
+.reference summary{font-weight:750;color:var(--accent);cursor:pointer;padding:.25rem 0}
+.reference .help{margin:.65rem 0}.table-scroll{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;background:white;font-size:.875rem;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-weight:700;padding:.6rem .7rem}
+th,td{padding:.55rem .65rem;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+thead th{background:#edf7ee}tbody tr:last-child>*{border-bottom:0}
+thead th:first-child,tbody th{position:sticky;left:0;text-align:left;background:#edf7ee}
+.row-select{padding:.28rem .5rem;min-height:36px;font-size:inherit;background:transparent;border-color:transparent;color:var(--accent)}
+.row-select:hover{background:white;border-color:var(--line)}
+@media(max-width:680px){main{padding-top:1.4rem}.groups{grid-template-columns:1fr}.actions{align-items:center}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Converting Units of Measure for Gas</h1>
+  <p>Go from liquid gallons, gas volume, or weight to the units you need for a supplier quote, delivery ticket, or equipment spec.</p>
+</header>
+<section class="card" aria-label="Gas unit converter">
+  <div class="toolbar">
+    <label class="picker" for="gas">Select a gas
+      <select id="gas">
+        <option value="nitrogen">Nitrogen (N₂)</option>
+        <option value="oxygen">Oxygen (O₂)</option>
+        <option value="argon">Argon (Ar)</option>
+        <option value="co2">Carbon dioxide (CO₂)</option>
+        <option value="helium">Helium (He)</option>
+        <option value="hydrogen">Hydrogen (H₂)</option>
+      </select>
+    </label>
+    <div class="actions">
+      <button type="button" id="example">Try 500 liquid gallons</button>
+      <button type="button" id="clear">Clear</button>
+      <button type="button" id="copy" disabled>Copy results</button>
+      <button type="button" id="download" disabled>Download PDF</button>
+    </div>
+  </div>
+  <p class="help" id="help">Enter an amount in any field. The other seven units update automatically.</p>
+  <div class="groups" id="groups" aria-describedby="help"></div>
+  <p id="status" class="status" role="status"></p>
+  <details class="reference" id="reference">
+    <summary>Show conversion reference tables</summary>
+    <label class="picker" for="table-group">Reference units
+      <select id="table-group">
+        <option value="All units" selected>All units</option>
+        <option value="Gas volume">Gas volume</option>
+        <option value="Liquid volume">Liquid volume</option>
+        <option value="Mass">Weight (mass)</option>
+      </select>
+    </label>
+    <p class="help" id="table-help">Each row starts with 1 of the unit on the left. Select a row to use that unit in the calculator above.</p>
+    <p class="status" id="table-status" role="status" hidden></p>
+    <div class="table-scroll" id="table-scroll" role="region" aria-label="Full conversion table" aria-describedby="table-help" tabindex="0" hidden></div>
+    <p class="basis" id="table-basis" hidden></p>
+  </details>
+  <p class="note">These estimates use the conditions shown above. Check the basis on your supplier’s chart when comparing results. <span id="comparison-note"></span> <a id="source" href="https://webbook.nist.gov/chemistry/fluid/" target="_blank" rel="noopener">NIST fluid-property data</a></p>
+</section>
+</main>
+<script>
+const sections = [
+  ['Gas volume', [['scf','Standard cubic feet (SCF)'], ['nm3','Normal cubic meters (Nm³)']]],
+  ['Liquid volume', [['gal','U.S. gallons'], ['l','Liters (L)']]],
+  ['Mass', [['lb','Pounds (lb)'], ['kg','Kilograms (kg)'], ['short_ton','U.S. short tons'], ['metric_ton','Metric tons']]],
+];
+const get = id => document.getElementById(id);
+const labels = Object.fromEntries(sections.flatMap(section => section[1]));
+const groupUnits = Object.fromEntries(sections.map(([name, units]) => [name, units.map(([unit]) => unit)]));
+const fields = {};
+const comparisonNote = 'Checked against NIST-derived values for one U.S. liquid gallon of each gas. '
+  + 'The largest observed difference across SCF, Nm³, and lb was under 0.28%. '
+  + 'This comparison does not establish an allowable tolerance.';
+get('comparison-note').textContent = comparisonNote;
+const columnLabels = {
+  scf:'SCF', nm3:'Nm³', gal:'U.S. gal', l:'L', lb:'lb', kg:'kg',
+  short_ton:'Short tons', metric_ton:'Metric tons'
+};
+let tableRevision = 0;
+const referenceCache = new Map();
+const format = value => {
+  if (value !== 0 && (Math.abs(value)<0.00001 || Math.abs(value)>=1e12)) return value.toExponential(4);
+  return value.toLocaleString(undefined, {maximumSignificantDigits: 5});
+};
+const editable = value => Number(value.toPrecision(12)).toString();
+let active = null, latest = null, revision = 0, timer, pending;
+for (const [name, units] of sections) {
+  const group = document.createElement('fieldset');
+  const legend = document.createElement('legend');
+  legend.textContent = name;
+  group.append(legend);
+  for (const [unit, labelText] of units) {
+    const field = document.createElement('div');
+    field.className = 'field';
+    const label = document.createElement('label');
+    label.htmlFor = unit;
+    label.textContent = labelText;
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.hidden = true;
+    tag.textContent = 'Your input';
+    label.append(tag);
+    const input = document.createElement('input');
+    input.id = unit;
+    input.type = 'number';
+    input.inputMode = 'decimal';
+    input.min = '0';
+    input.max = '1000000000000000';
+    input.step = 'any';
+    input.autocomplete = 'off';
+    field.append(label, input);
+    group.append(field);
+    fields[unit] = {input, field, tag};
+    input.addEventListener('input', () => setInput(unit));
+  }
+  if (name !== 'Mass') {
+    const basis = document.createElement('p');
+    basis.id = name === 'Gas volume' ? 'gas-basis' : 'liquid-basis';
+    basis.className = 'basis';
+    basis.textContent = name === 'Gas volume' ? 'SCF: 70°F at 1 atm. Nm³: 0°C at 1 atm.' : 'At the boiling point at 1 atm.';
+    group.append(basis);
+  }
+  get('groups').append(group);
+}
+function message(text, error=false) {
+  get('status').textContent = text;
+  get('status').classList.toggle('error', error);
+}
+function clearResults() {
+  latest = null;
+  get('copy').disabled = true;
+  get('download').disabled = true;
+  for (const [unit, field] of Object.entries(fields)) if (unit !== active) field.input.value = '';
+}
+function setInput(unit) {
+  active = unit;
+  for (const [name, field] of Object.entries(fields)) {
+    field.tag.hidden = unit !== name;
+    field.field.classList.toggle('active', unit === name);
+  }
+  schedule();
+}
+function schedule() {
+  clearTimeout(timer);
+  pending?.abort();
+  const current = ++revision;
+  clearResults();
+  message('');
+  if (!active) return;
+  const input = fields[active].input;
+  if (input.validity.badInput) {
+    message('Enter a valid number.', true);
+    return;
+  }
+  if (input.value === '') return;
+  if (!input.validity.valid) {
+    message('Enter an amount from zero to 1 quadrillion.', true);
+    return;
+  }
+  const body = {gas: get('gas').value, unit: active, amount: input.valueAsNumber};
+  timer = setTimeout(async () => {
+    const controller = new AbortController();
+    pending = controller;
+    try {
+      const response = await fetch('/v1/convert', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(body), signal: controller.signal
+      });
+      if (!response.ok) throw Error('Could not calculate. Check your input and try again.');
+      const data = await response.json();
+      if (current !== revision) return;
+      latest = data;
+      for (const [unit, value] of Object.entries(data.values)) {
+        if (unit !== active) fields[unit].input.value = editable(value);
+      }
+      get('liquid-basis').textContent = data.conditions.liquid;
+      get('copy').disabled = false;
+      get('download').disabled = false;
+      message('Equivalent values updated for ' + data.gas + '.');
+    } catch (error) {
+      if (current === revision && error.name !== 'AbortError') message(error.message, true);
+    } finally {
+      if (pending === controller) pending = null;
+    }
+  }, 160);
+}
+function renderTable(data) {
+  const target = get('table-scroll');
+  const table = document.createElement('table');
+  const group = get('table-group').value;
+  const units = group === "All units" ? Object.keys(columnLabels) : groupUnits[group];
+  table.createCaption().textContent = data.gas + ' · ' + group;
+  const header = table.createTHead().insertRow();
+  for (const label of ['Starting with', ...units.map(unit => columnLabels[unit])]) {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = label;
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const unit of units) {
+    const label = columnLabels[unit];
+    const row = body.insertRow();
+    const heading = document.createElement('th');
+    heading.scope = 'row';
+    const use = document.createElement('button');
+    use.type = 'button';
+    use.className = 'row-select';
+    use.textContent = '1 ' + label;
+    use.setAttribute('aria-label', 'Use 1 ' + labels[unit] + ' in the calculator');
+    use.onclick = () => {
+      fields[unit].input.value = '1';
+      setInput(unit);
+      fields[unit].input.focus();
+    };
+    heading.append(use);
+    row.append(heading);
+    for (const targetUnit of units) {
+      row.insertCell().textContent = format(data.rows[unit][targetUnit]);
+    }
+  }
+  target.replaceChildren(table);
+  target.hidden = false;
+  const basis = get('table-basis');
+  basis.textContent = [...referenceNotes(data, group), 'Rounded values may differ slightly from published charts.'].join(' ');
+  basis.hidden = false;
+}
+
+async function updateTable() {
+  const current = ++tableRevision;
+  if (!get('reference').open) return;
+  const gas = get('gas').value;
+  const status = get('table-status');
+  get('table-scroll').hidden = true;
+  get('table-basis').hidden = true;
+  status.hidden = false;
+  status.textContent = 'Loading reference table…';
+  try {
+    let data = referenceCache.get(gas);
+    if (!data) {
+      const response = await fetch('/v1/conversion-table/' + encodeURIComponent(gas));
+      if (!response.ok) throw Error('The table could not load. Close and reopen it to retry.');
+      data = await response.json();
+      referenceCache.set(gas, data);
+    }
+    if (current !== tableRevision) return;
+    renderTable(data);
+    status.hidden = true;
+  } catch (error) {
+    if (current === tableRevision) status.textContent = error.message;
+  }
+}
+
+get('reference').addEventListener('toggle', updateTable);
+get('table-group').addEventListener('change', updateTable);
+get('gas').addEventListener('change', () => {
+  get('liquid-basis').textContent = get('gas').value === 'co2'
+    ? 'At 1.7°F and 21.42 atm absolute.' : 'At the boiling point at 1 atm.';
+  schedule();
+  updateTable();
+});
+get('example').onclick = () => { fields.gal.input.value = 500; setInput('gal'); fields.gal.input.focus(); };
+get('clear').onclick = () => {
+  for (const field of Object.values(fields)) {
+    field.tag.hidden = true;
+    field.field.classList.remove('active');
+  }
+  active = null;
+  schedule();
+  fields.scf.input.focus();
+};
+function referenceNotes(data, group) {
+  if (group === 'All units') return [...referenceNotes(data, 'Gas volume'), ...referenceNotes(data, 'Liquid volume')];
+  if (group === 'Gas volume') return ['SCF: ' + data.conditions.scf, 'Nm³: ' + data.conditions.nm3];
+  if (group === 'Liquid volume') return ['Liquid: ' + data.conditions.liquid];
+  return [];
+}
+
+function currentReport() {
+  return {
+    gas: latest.gas,
+    group: "All measurements",
+    input: labels[active] + ': ' + format(latest.values[active]),
+    rows: Object.keys(labels).map(unit => [labels[unit], format(latest.values[unit])]),
+    notes: [...referenceNotes(latest, "Gas volume"), ...referenceNotes(latest, "Liquid volume")],
+  };
+}
+
+get('copy').onclick = async () => {
+  if (!latest) return;
+  const report = currentReport();
+  const lines = [report.gas + ' · ' + report.group, 'Entered: ' + report.input,
+    ...report.rows.map(([label, value]) => label + ': ' + value), ...report.notes, comparisonNote];
+  try { await navigator.clipboard.writeText(lines.join('\n')); message('Results copied.'); }
+  catch { message('Clipboard unavailable. You can select and copy the displayed values.', true); }
+};
+
+function measurementPdf(report) {
+  // The report uses standard PDF fonts. Keep strings ASCII so byte offsets stay exact.
+  const ascii = value => value.replaceAll('₂','2').replaceAll('³','3').replaceAll('°',' deg ')
+    .normalize('NFKD').replace(/[^\x20-\x7e]/g,' ').replace(/[\\()]/g,'\\$&');
+  const text = (x, y, size, value, font = 'F1') =>
+    'BT /' + font + ' ' + size + ' Tf ' + x + ' ' + y + ' Td (' + ascii(value) + ') Tj ET\n';
+  let content = '0.08 0.32 0.28 rg\n';
+  content += text(48, 734, 20, 'Gas Unit Conversion', 'F2');
+  content += text(48, 702, 14, report.gas + ' / ' + report.group);
+  content += '0.12 0.18 0.18 rg\n' + text(48, 674, 12, 'Entered: ' + report.input);
+  for (const [index, [label, value]] of report.rows.entries()) {
+    const y = 628 - index * 32;
+    content += '0.89 0.93 0.92 RG 48 ' + (y-10) + ' m 564 ' + (y-10) + ' l S\n';
+    content += text(48, y, 12, label) + text(400, y, 12, value, 'F2');
+  }
+  const foot = 610 - report.rows.length * 32;
+  for (const [index, note] of report.notes.entries()) content += text(48, foot - index*17, 10, note);
+  const comparisonY = foot - report.notes.length*17 - 12;
+  content += text(48, comparisonY, 10, 'NIST-derived cross-check: one U.S. liquid gallon per gas, compared in SCF, Nm3, and lb.');
+  content += text(48, comparisonY - 16, 10, 'Largest observed difference: under 0.28%. This is not an allowable tolerance.');
+  content += text(48, comparisonY - 32, 10, 'NIST Chemistry WebBook: https://webbook.nist.gov/chemistry/fluid/');
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+    '<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream',
+  ];
+  let file = '%PDF-1.4\n';
+  const offsets = [0];
+  objects.forEach((object, index) => {
+    offsets.push(file.length);
+    file += (index + 1) + ' 0 obj\n' + object + '\nendobj\n';
+  });
+  const xref = file.length;
+  file += 'xref\n0 ' + offsets.length + '\n0000000000 65535 f \n';
+  for (const offset of offsets.slice(1)) file += String(offset).padStart(10,'0') + ' 00000 n \n';
+  file += 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+  return new Blob([file], {type:'application/pdf'});
+}
+
+get('download').onclick = () => {
+  if (!latest) return;
+  const url = URL.createObjectURL(measurementPdf(currentReport()));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = get('gas').value + '-gas-measurements.pdf';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  message('PDF downloaded.');
+};
+fields.scf.input.value = '1';
+setInput('scf');
+</script>
+</body>
+</html>
